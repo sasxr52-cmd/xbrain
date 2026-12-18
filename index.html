@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>X-BRAIN PRO Dashboard</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --card:#15171d; --line:#232733; --red:#e10d2c; --green:#19c768;
+    --orange:#ff7a00; --cyan:#00e5ff; --grey:#8b919c; --white:#f2f4f8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--white);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
+       padding:12px;max-width:760px;margin:0 auto;-webkit-tap-highlight-color:transparent}
+  header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--red);padding-bottom:8px;margin-bottom:12px}
+  .logo{font-weight:800;letter-spacing:.08em;color:var(--red);font-size:20px}
+  .logo span{color:var(--white)}
+  .conn{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--grey)}
+  .dot{width:10px;height:10px;border-radius:50%;background:#444}
+  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 14px;font-weight:700;color:var(--white);background:var(--red)}
+  button.ghost{background:var(--card);border:1px solid var(--line);color:var(--orange)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .rpm{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;height:22px;margin-bottom:12px}
+  .rpm i{background:#1b2330;border-radius:2px}
+  .rpm i.w{background:var(--white)} .rpm i.o{background:var(--orange)} .rpm i.r{background:var(--red)}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .card{background:var(--card);border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+  .lbl{font-size:11px;letter-spacing:.12em;color:var(--grey);text-transform:uppercase}
+  .big{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .big small{font-size:16px;color:var(--grey);font-weight:600;margin-left:4px}
+  .mid{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums}
+  .val{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:10px}
+  .target{border-left:5px solid var(--red)}
+  .status{text-align:center;font-weight:800;letter-spacing:.06em;padding:12px;border-radius:10px;margin-bottom:10px;background:var(--card);border:1px solid var(--line)}
+  .st1{background:var(--green);color:#000}.st2{background:var(--red)}.st3{background:var(--white);color:#000}.st4{background:var(--orange);color:#000}
+  .prog{height:10px;background:#212a3a;border-radius:5px;overflow:hidden;margin:6px 0 2px}
+  .prog b{display:block;height:100%;width:0;background:var(--red);transition:width .1s}
+  .row{display:flex;gap:8px;margin-bottom:10px}
+  .row button{flex:1}
+  canvas{width:100%;height:130px;display:block}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+  th{color:var(--grey);font-size:11px;letter-spacing:.1em;font-weight:600}
+  th:first-child,td:first-child{text-align:left}
+  .note{font-size:12px;color:var(--grey);margin-top:10px;line-height:1.5}
+  @media(max-width:480px){.big{font-size:52px}.mid{font-size:32px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">X-BRAIN <span>PRO</span></div>
+  <div class="conn"><div class="dot" id="dot"></div><span id="connTxt">ยังไม่เชื่อมต่อ</span>
+    <button id="btnConn">เชื่อมต่อ Bluetooth</button></div>
+</header>
+
+<div class="rpm" id="rpm"></div>
+
+<div class="hero">
+  <div class="card"><div class="lbl">ความเร็ว</div><div class="big" id="speed">0<small>km/h</small></div></div>
+  <div class="card"><div class="lbl">เวลาวิ่ง</div><div class="big" id="time" style="font-size:52px">0.00<small>s</small></div></div>
+</div>
+
+<div class="status" id="status">STOP + WAIT FOR FIX</div>
+
+<div class="card target" style="margin-bottom:10px">
+  <div style="display:flex;justify-content:space-between;align-items:baseline">
+    <div class="lbl" id="targetLbl">1000 M TARGET</div>
+    <div class="lbl">BEST <span id="best" style="color:var(--orange)">--.--</span></div>
+  </div>
+  <div class="prog"><b id="prog"></b></div>
+  <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--grey)">
+    <span id="distTxt">0 m</span><span id="targetTxt">1000 m</span></div>
+  <div class="mid" id="tFin" style="margin-top:6px">--.--</div>
+  <div class="lbl" id="vFinTxt">&nbsp;</div>
+</div>
+
+<div class="grid">
+  <div class="card"><div class="lbl">60 FT</div><div class="val" id="t60">--.--</div></div>
+  <div class="card"><div class="lbl">100 M</div><div class="val" id="t100">--.--</div></div>
+  <div class="card"><div class="lbl">V-MAX</div><div class="val" id="vmax">0</div></div>
+  <div class="card"><div class="lbl">GPS SAT</div><div class="val" id="sats">0</div></div>
+  <div class="card"><div class="lbl">แบตเตอรี่</div><div class="val" id="batt">--</div></div>
+</div>
+
+<div class="row">
+  <button class="ghost" id="btnPrev" disabled>◀ ระยะ</button>
+  <button id="btnReset" disabled>RESET</button>
+  <button class="ghost" id="btnNext" disabled>ระยะ ▶</button>
+</div>
+
+<div class="card" style="margin-bottom:10px;border-left:5px solid var(--cyan)">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <div>
+      <div class="lbl">โหมดทดลอง · ใช้ GPS จากมือถือ</div>
+      <div id="phoneInfo" style="font-size:13px;color:var(--grey);margin-top:4px">ปิดอยู่ — กดเปิดเพื่อส่งพิกัด/ความเร็วจากมือถือไปที่บอร์ด</div>
+    </div>
+    <button class="ghost" id="btnPhone" style="color:var(--cyan);white-space:nowrap">เปิด GPS มือถือ</button>
+  </div>
+  <div style="display:flex;gap:18px;margin-top:8px">
+    <div><div class="lbl">ความเร็วมือถือ</div><div class="val" id="phSpd">--</div></div>
+    <div><div class="lbl">ความแม่นยำ</div><div class="val" id="phAcc">--</div></div>
+    <div><div class="lbl">ส่งแล้ว</div><div class="val" id="phCnt">0</div></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:10px">
+  <div class="lbl" style="margin-bottom:6px">กราฟความเร็ว (km/h)</div>
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <div class="lbl">ประวัติการวิ่ง</div>
+    <div style="display:flex;gap:6px">
+      <button class="ghost" id="btnHist" disabled style="padding:6px 10px">โหลดประวัติ</button>
+      <button class="ghost" id="btnClear" disabled style="padding:6px 10px;color:var(--red)">ล้าง</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>ระยะ</th><th>เวลา</th><th>km/h</th><th>60ft</th><th>100m</th></tr></thead>
+    <tbody id="hist"><tr><td colspan="6" style="text-align:center;color:var(--grey)">ยังไม่มีข้อมูล</td></tr></tbody>
+  </table>
+</div>
+
+<p class="note">
+  ใช้ได้กับ Chrome / Edge บน Android, Windows, macOS, Linux (iPhone/Safari ยังไม่รองรับ Web Bluetooth —
+  ใช้แอป Bluefy แทนได้). ต้องเปิดผ่าน HTTPS หรือเปิดไฟล์นี้จากเครื่องโดยตรง.
+</p>
+
+<script>
+const SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RX_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // เว็บ -> ESP32
+const TX_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // ESP32 -> เว็บ
+
+const $ = id => document.getElementById(id);
+const STATES = [
+  ['STOP + WAIT FOR FIX',''], ['READY TO LAUNCH','st1'], ['RUN','st2'], ['FINISH','st3'], ['ABORTED - RESET','st4']
+];
+
+// แถบ RPM 20 ช่อง
+const rpm = $('rpm');
+for (let i = 0; i < 20; i++) rpm.appendChild(document.createElement('i'));
+
+let device = null, rxChar = null, txChar = null;
+let speeds = [];            // สำหรับกราฟ
+let lastState = 0;
+let histRows = [];
+
+function setConnected(on, name) {
+  $('dot').classList.toggle('on', on);
+  $('connTxt').textContent = on ? ('เชื่อมต่อ: ' + (name || '')) : 'ยังไม่เชื่อมต่อ';
+  $('btnConn').textContent = on ? 'ตัดการเชื่อมต่อ' : 'เชื่อมต่อ Bluetooth';
+  ['btnPrev','btnNext','btnReset','btnHist','btnClear'].forEach(id => $(id).disabled = !on);
+}
+
+async function connect() {
+  if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
+  if (!navigator.bluetooth) {
+    alert('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ Chrome หรือ Edge');
+    return;
+  }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SERVICE] }, { namePrefix: 'X-BRAIN' }],
+      optionalServices: [SERVICE]
+    });
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    $('connTxt').textContent = 'กำลังเชื่อมต่อ...';
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    rxChar = await svc.getCharacteristic(RX_UUID);
+    txChar = await svc.getCharacteristic(TX_UUID);
+    await txChar.startNotifications();
+    txChar.addEventListener('characteristicvaluechanged', onData);
+    setConnected(true, device.name);
+  } catch (e) {
+    console.error(e);
+    setConnected(false);
+    if (e.name !== 'NotFoundError') alert('เชื่อมต่อไม่สำเร็จ: ' + e.message);
+  }
+}
+
+function onDisconnected() {
+  setConnected(false);
+  // ลองเชื่อมต่อใหม่อัตโนมัติ 1 ครั้ง
+  if (device) {
+    setTimeout(async () => {
+      try {
+        const server = await device.gatt.connect();
+        const svc = await server.getPrimaryService(SERVICE);
+        rxChar = await svc.getCharacteristic(RX_UUID);
+        txChar = await svc.getCharacteristic(TX_UUID);
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', onData);
+        setConnected(true, device.name);
+      } catch (e) { /* ผู้ใช้กดเชื่อมต่อเองได้ */ }
+    }, 1500);
+  }
+}
+
+async function send(cmd) {
+  if (!rxChar) return;
+  try { await rxChar.writeValue(new TextEncoder().encode(cmd)); }
+  catch (e) { console.error(e); }
+}
+
+const dec = new TextDecoder();
+function onData(ev) {
+  const msg = dec.decode(ev.target.value).trim();
+  const p = msg.split(',');
+  if (p[0] === 'D') return handleLive(p);
+  if (p[0] === 'H') return handleHist(p);
+  if (p[0] === 'HE') return renderHist();
+}
+
+const f2 = v => (parseFloat(v) > 0 ? parseFloat(v).toFixed(2) : '--.--');
+
+function handleLive(p) {
+  // D,state,speed,dist,time,t60,t100,tFin,vFin,vmax,sats,batt,target,best
+  const st = +p[1], speed = +p[2], dist = +p[3], time = +p[4];
+  const t60 = p[5], t100 = p[6], tFin = +p[7], vFin = +p[8], vmax = +p[9];
+  const sats = +p[10], batt = p[11], target = +p[12], best = +p[13];
+
+  $('speed').innerHTML = Math.round(speed) + '<small>km/h</small>';
+  $('speed').style.color = speed >= 140 ? 'var(--red)' : '';
+  $('time').innerHTML = time.toFixed(2) + '<small>s</small>';
+
+  // RPM bar
+  const act = Math.max(0, Math.min(20, Math.floor(speed / 10)));
+  [...rpm.children].forEach((el, i) => {
+    el.className = i < act ? (i < 12 ? 'w' : i < 16 ? 'o' : 'r') : '';
+  });
+
+  // status
+  const sEl = $('status');
+  sEl.className = 'status ' + (STATES[st] ? STATES[st][1] : '');
+  let txt = STATES[st] ? STATES[st][0] : '?';
+  if (st === 2) txt = `RUN ${Math.round(dist)}/${target}M`;
+  if (st === 3) txt = `FINISH ${tFin.toFixed(2)}s`;
+  sEl.textContent = txt;
+
+  $('targetLbl').textContent = target + ' M TARGET';
+  $('targetTxt').textContent = target + ' m';
+  $('distTxt').textContent = Math.round(dist) + ' m';
+  $('prog').style.width = Math.min(100, dist / target * 100) + '%';
+  $('best').textContent = best > 0 ? best.toFixed(2) + 's' : '--.--';
+  $('tFin').textContent = tFin > 0 ? tFin.toFixed(2) + 's' : '--.--';
+  $('vFinTxt').innerHTML = tFin > 0 ? '@ ' + Math.round(vFin) + ' km/h' : '&nbsp;';
+  $('t60').textContent = f2(t60);
+  $('t100').textContent = f2(t100);
+  $('vmax').textContent = Math.round(vmax);
+  $('sats').textContent = sats;
+  $('sats').style.color = sats >= 4 ? 'var(--green)' : 'var(--grey)';
+  $('batt').textContent = batt + ' V';
+
+  // กราฟ: เริ่มรอบใหม่เมื่อเข้าสู่ RUN
+  if (st === 2 && lastState !== 2) speeds = [];
+  if (st === 2 || (st === 3 && lastState === 2)) speeds.push(speed);
+  if (st === 0 && lastState !== 0) speeds = [];
+  lastState = st;
+  drawChart();
+
+  // เมื่อวิ่งจบ ดึงประวัติล่าสุดให้อัตโนมัติ
+  if (st === 3 && !handleLive.fin) { handleLive.fin = true; setTimeout(requestHist, 400); }
+  if (st !== 3) handleLive.fin = false;
+}
+
+function drawChart() {
+  const c = $('chart'), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  const max = Math.max(100, ...speeds) * 1.1;
+  g.strokeStyle = '#232733'; g.lineWidth = 1; g.fillStyle = '#8b919c'; g.font = '10px system-ui';
+  for (let i = 0; i <= 4; i++) {
+    const y = h - (i / 4) * (h - 14) - 2;
+    g.beginPath(); g.moveTo(26, y); g.lineTo(w, y); g.stroke();
+    g.fillText(Math.round(max * i / 4), 0, y + 3);
+  }
+  if (speeds.length < 2) return;
+  g.strokeStyle = '#e10d2c'; g.lineWidth = 2; g.beginPath();
+  speeds.forEach((v, i) => {
+    const x = 26 + (i / (speeds.length - 1)) * (w - 28);
+    const y = h - (v / max) * (h - 14) - 2;
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+}
+
+function requestHist() { histRows = []; send('H'); }
+function handleHist(p) { // H,idx,dist,time,trap,t60,t100
+  histRows.push({ dist: p[2], time: p[3], trap: p[4], t60: p[5], t100: p[6] });
+}
+function renderHist() {
+  const tb = $('hist');
+  if (!histRows.length) {
+    tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--grey)">ไม่มีประวัติ</td></tr>';
+    return;
+  }
+  tb.innerHTML = histRows.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${r.dist}m</td><td>${(+r.time).toFixed(2)}s</td>` +
+    `<td>${Math.round(r.trap)}</td><td>${f2(r.t60)}</td><td>${f2(r.t100)}</td></tr>`).join('');
+}
+
+// ===== GPS จากมือถือ (โหมดทดลอง ไม่มีโมดูล GPS) =====
+let watchId = null, wakeLock = null, lastPos = null, phSent = 0, phBusy = false;
+
+function haversine(a, b, c, d) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (c - a) * r, dLng = (d - b) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+async function sendPhoneFix(spd, lat, lng, acc) {
+  if (!rxChar || !device || !device.gatt.connected || phBusy) return;
+  phBusy = true;
+  try {
+    await rxChar.writeValue(new TextEncoder().encode(
+      `G,${spd.toFixed(1)},${lat.toFixed(6)},${lng.toFixed(6)},${Math.round(acc)}`));
+    $('phCnt').textContent = ++phSent;
+  } catch (e) { console.error(e); }
+  phBusy = false;
+}
+
+function onPos(pos) {
+  const c = pos.coords;
+  let spd = c.speed != null && !isNaN(c.speed) ? c.speed * 3.6 : null;
+  if (spd == null && lastPos) { // เครื่องที่ไม่ให้ค่า speed: คำนวณจากระยะ/เวลา
+    const dt = (pos.timestamp - lastPos.timestamp) / 1000;
+    if (dt > 0) spd = haversine(lastPos.coords.latitude, lastPos.coords.longitude, c.latitude, c.longitude) / dt * 3.6;
+  }
+  if (spd == null) spd = 0;
+  lastPos = pos;
+  $('phSpd').textContent = Math.round(spd) + ' km/h';
+  $('phAcc').textContent = '±' + Math.round(c.accuracy) + ' m';
+  $('phoneInfo').textContent = c.accuracy <= 25 ? 'สัญญาณดี พร้อมใช้งาน' :
+    c.accuracy <= 50 ? 'สัญญาณพอใช้ — ออกที่โล่งแจ้งจะดีขึ้น' : 'สัญญาณอ่อน — บอร์ดจะยังไม่ READY';
+  sendPhoneFix(spd, c.latitude, c.longitude, c.accuracy);
+}
+
+async function togglePhone() {
+  if (watchId != null) {
+    navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null;
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    $('btnPhone').textContent = 'เปิด GPS มือถือ';
+    $('phoneInfo').textContent = 'ปิดอยู่';
+    return;
+  }
+  if (!navigator.geolocation) { alert('เบราว์เซอร์นี้ไม่รองรับ Geolocation'); return; }
+  watchId = navigator.geolocation.watchPosition(onPos, e => {
+    $('phoneInfo').textContent = 'อ่าน GPS ไม่ได้: ' + e.message + ' (ต้องอนุญาตตำแหน่ง และเปิดผ่าน HTTPS)';
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+  $('btnPhone').textContent = 'ปิด GPS มือถือ';
+  $('phoneInfo').textContent = 'กำลังรอสัญญาณ GPS...';
+  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (watchId != null && document.visibilityState === 'visible' && navigator.wakeLock) {
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+});
+$('btnPhone').onclick = togglePhone;
+
+$('btnConn').onclick = connect;
+$('btnReset').onclick = () => send('R');
+$('btnNext').onclick = () => send('N');
+$('btnPrev').onclick = () => send('P');
+$('btnHist').onclick = requestHist;
+$('btnClear').onclick = () => { if (confirm('ล้างประวัติทั้งหมด?')) { send('C'); histRows = []; renderHist(); } };
+window.addEventListener('resize', drawChart);
+drawChart();
+</script>
+</body>
+</html>
